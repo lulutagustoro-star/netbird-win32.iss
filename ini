@@ -1,0 +1,46 @@
+[Setup]
+AppName=NetBird Client (32-bit)
+AppVersion=0.85.1
+AppPublisher=NetBird Custom Build
+DefaultDirName={autopf}\NetBird
+DefaultGroupName=NetBird
+OutputDir=Output
+OutputBaseFilename=NetBird_Setup_Windows_x86
+Compression=lzma2
+SolidCompression=yes
+PrivilegesRequired=admin
+ArchitecturesAllowed=x86 x64
+ChangesEnvironment=yes
+
+[Files]
+Source: "client\netbird.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "client\wintun.dll"; DestDir: "{app}"; Flags: ignoreversion
+
+[Tasks]
+Name: "addtopath"; Description: "Tambahkan NetBird ke Windows PATH (agar perintah 'netbird' bisa diakses dari CMD/PowerShell mana saja)"; Flags: checkedonce
+
+[Registry]
+Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Tasks: addtopath; Check: NeedsAddPath('{app}')
+
+[Run]
+Filename: "{app}\netbird.exe"; Parameters: "service install"; StatusMsg: "Menginstal layanan latar belakang NetBird..."; Flags: runhidden waituntilterminated
+Filename: "{app}\netbird.exe"; Parameters: "service start"; StatusMsg: "Menjalankan layanan NetBird..."; Flags: runhidden waituntilterminated
+
+[UninstallRun]
+Filename: "{app}\netbird.exe"; Parameters: "service stop"; Flags: runhidden waituntilterminated; RunOnceId: "StopNetBirdService"
+Filename: "{app}\netbird.exe"; Parameters: "service uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "UninstallNetBirdService"
+
+[Code]
+function NeedsAddPath(Param: string): boolean;
+var
+  OrigPath: string;
+begin
+  if not RegQueryStringValue(HKEY_LOCAL_MACHINE,
+    'SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
+    'Path', OrigPath)
+  then begin
+    Result := True;
+    exit;
+  end;
+  Result := Pos(';' + ExpandConstant(Param) + ';', ';' + OrigPath + ';') = 0;
+end;
