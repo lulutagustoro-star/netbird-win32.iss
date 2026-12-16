@@ -1,0 +1,48 @@
+name: Build NetBird Installer Windows 32-bit
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Versi Rilis NetBird (biarkan v0.85.1 atau ganti ke tag lain)'
+        required: true
+        default: 'v0.85.1'
+
+jobs:
+  build-installer:
+    runs-on: windows-latest
+    steps:
+      - name: 1. Unduh Kode Sumber NetBird
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag }}
+
+      - name: 2. Siapkan Compiler Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: 'go.mod'
+
+      - name: 3. Kompilasi netbird.exe (32-bit)
+        working-directory: ./client
+        env:
+          GOOS: windows
+          GOARCH: 386
+          CGO_ENABLED: 0
+        run: |
+          go build -ldflags="-s -w -X https://github.com{{ github.event.inputs.tag }}" -o netbird.exe .
+
+      - name: 4. Unduh Driver Wintun (32-bit)
+        run: |
+          Invoke-WebRequest -Uri "https://wintun.net" -OutFile "wintun.zip"
+          Expand-Archive -Path "wintun.zip" -DestinationPath "wintun_extracted"
+          Copy-Item "wintun_extracted\wintun\bin\x86\wintun.dll" -Destination ".\client\wintun.dll"
+
+      - name: 5. Buat Installer .exe via Inno Setup
+        run: |
+          iscc netbird-win32.iss
+
+      - name: 6. Simpan Hasil Installer untuk Diunduh
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetBird_Installer_Windows_32bit
+          path: Output/NetBird_Setup_Windows_x86.exe
